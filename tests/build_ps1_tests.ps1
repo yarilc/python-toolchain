@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $kit = Split-Path -Parent $PSScriptRoot
 $buildScript = Join-Path $kit 'build.ps1'
 $pythonRecipe = Join-Path (Join-Path $kit 'recipes') 'python3.13.x86_64.json'
+$pythonArm64Recipe = Join-Path (Join-Path $kit 'recipes') 'python3.13.aarch64.json'
 $mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'pypi.json'
 $onWindows = ([IO.Path]::DirectorySeparatorChar -eq '\')
 $tempRoot = if ($env:PYTHON_TOOLCHAIN_TEST_TMPDIR) {
@@ -103,6 +104,7 @@ function Invoke-TestCase([string]$Title, [scriptblock]$Body) {
 }
 
 $expectedPython = [IO.File]::ReadAllBytes($pythonRecipe)
+$expectedPythonArm64 = [IO.File]::ReadAllBytes($pythonArm64Recipe)
 $expectedMirror = [IO.File]::ReadAllBytes($mirrorFile)
 
 Invoke-TestCase 'Default install writes exact recipe and mirror files and separate commands' {
@@ -150,13 +152,25 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
     Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
 }
 
+Invoke-TestCase 'aarch64 and arm64 select exact aarch64 recipe' {
+    param($work)
+    foreach ($archArg in @('aarch64', 'arm64')) {
+        $outDir = Join-Path $work ('out-' + $archArg)
+        $r = Invoke-BuildScript $buildScript ('-Arch ' + $archArg + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
+        Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'python3.13-3.13.18+20261110.json'))) $expectedPythonArm64 ('python3.13 arm64 bytes differ for ' + $archArg)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'pypi-mirror-1.json'))) $expectedMirror 'mirror bytes differ'
+    }
+}
+
 Invoke-TestCase 'Unsupported architectures fail before writing' {
     param($work)
-    foreach ($badArch in @('aarch64', 'arm64', 'riscv64')) {
+    foreach ($badArch in @('riscv64', 'ppc64le')) {
         $outDir = Join-Path $work ('arch-' + $badArch)
         $r = Invoke-BuildScript $buildScript ('-Arch ' + $badArch + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
         Confirm-Condition ($r.Code -ne 0) ('expected failure for ' + $badArch)
-        Confirm-Condition ($r.Stderr.Contains('x86_64')) ('available arch not listed: ' + $r.Stderr)
+        Confirm-Condition ($r.Stderr.Contains('aarch64')) ('aarch64 not listed: ' + $r.Stderr)
+        Confirm-Condition ($r.Stderr.Contains('x86_64')) ('x86_64 not listed: ' + $r.Stderr)
         Confirm-Condition (-not (Test-Path -LiteralPath $outDir)) ('created directory on failure for ' + $badArch)
     }
 }
