@@ -1,17 +1,17 @@
 # python-toolchain
 
-A zero-build Python 3.13 toolchain kit providing CPython `3.13.18+20261110` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) Python 3.13 toolchain kit providing CPython `3.13.18+20261110` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
 
-The recipe pins the official `python-build-standalone` `install_only` archive by SHA-256 (`50c774f6674740739f791c05a9177ed03e2fe02abebda9bca3512eb7309b37cc`) without building any image on the host. It sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/tmp/pip-cache`, and declares `"registries": ["pypi"]`.
+Both recipes pin the official `python-build-standalone` `install_only` archives by SHA-256 (`50c774f6674740739f791c05a9177ed03e2fe02abebda9bca3512eb7309b37cc` for `x86_64` and `d25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e` for `aarch64`) without building any image on the host. Each sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/tmp/pip-cache`, and declares `"registries": ["pypi"]`.
 
 ## Architecture status
 
 | Target Linux architecture | Recipe | Status |
 | --- | --- | --- |
 | `x86_64` (`amd64`) | `recipes/python3.13.x86_64.json` | Reviewed and pinned (`3.13.18+20261110`) |
-| `aarch64` (`arm64`) | *(not yet pinned)* | Pending reviewed ARM64 variant |
+| `aarch64` (`arm64`) | `recipes/python3.13.aarch64.json` | Reviewed and pinned (`3.13.18+20261110`) |
 
-`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. When a requested architecture has no reviewed recipe under `recipes/`, both scripts exit nonzero before writing anything and list the available architectures.
+`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. Unsupported architectures (such as `riscv64`) exit nonzero before writing anything and list `aarch64, x86_64` as available.
 
 ## Operators
 
@@ -114,7 +114,25 @@ If you recreate the Podman Machine, its toolchain and mirror libraries are remov
 
 ### macOS (Apple Silicon Podman Machine)
 
-`build.sh` runs on macOS and normalizes `arm64` to `aarch64`. Because only `recipes/python3.13.x86_64.json` is currently pinned and reviewed, running `./build.sh` on Apple Silicon exits cleanly before writing anything and lists `x86_64` as available. Once a reviewed `recipes/python3.13.aarch64.json` variant is added under `recipes/`, `./build.sh` will select it automatically without script changes.
+Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm64`), `./build.sh` normalizes `arm64` to `aarch64` and installs `recipes/python3.13.aarch64.json` alongside `mirrors/pypi.json` without needing Podman on macOS.
+
+Prerequisites:
+- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--container-setup`; `sandbox-ref-47+` for the managed `~/.local/bin/<wrapper>` command on macOS, `sandbox-ref-48+` for SELinux `Enforcing` toolchain library support);
+- keep this checkout and `--recipe-dir` under your shared Mac home directory (`~/kits/python-toolchain`, `~/.config/python-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
+- for `--container-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
+- HTTPS access to GitHub Releases (`github.com`) from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`).
+
+From your Mac terminal:
+
+```bash
+git clone https://github.com/yarilc/python-toolchain.git ~/kits/python-toolchain
+cd ~/kits/python-toolchain
+./build.sh
+```
+
+Then run the printed `cd ... && sandbox-container --container-toolchain add ...` (and optional `--container-mirror add` / `verify`) commands directly from the Mac terminal (never from `~`). The macOS launcher enters the Podman Machine at the shared `/Users/<user>/...` path, downloads and SHA-256-verifies the `aarch64` archive into the guest's toolchain library, and verifies `python3.13 --version` offline.
+
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-setup`, then register `python3.13` and (optionally) `pypi` again.
 
 ## Using Python 3.13 inside a sandbox session
 

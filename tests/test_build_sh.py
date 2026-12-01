@@ -13,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_SH = ROOT / 'build.sh'
 PYTHON_RECIPE = ROOT / 'recipes/python3.13.x86_64.json'
+PYTHON_ARM64_RECIPE = ROOT / 'recipes/python3.13.aarch64.json'
 MIRROR_PROFILE = ROOT / 'mirrors/pypi.json'
 
 
@@ -81,6 +82,20 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
         self.assertTrue(any('env.sh' in note and 'venv' in note for note in recipe['notes']))
         self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+
+    def test_python313_aarch64_recipe_is_pinned_schema_2(self):
+        x86 = json.loads(PYTHON_RECIPE.read_text(encoding='utf-8'))
+        arm = json.loads(PYTHON_ARM64_RECIPE.read_text(encoding='utf-8'))
+        self.assertEqual(arm['sources'], [{
+            'url': (
+                'https://github.com/astral-sh/python-build-standalone/releases/download/20261110/'
+                'cpython-3.13.18%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz'
+            ),
+            'sha256': 'd25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e',
+            'strip_components': 1,
+        }])
+        for key in ('schema', 'name', 'version', 'path', 'env', 'registries', 'notes', 'check', 'default'):
+            self.assertEqual(arm[key], x86[key], f'mismatch in {key}')
 
     def test_pypi_mirror_profile_is_reviewed_public_schema_1(self):
         profile = json.loads(MIRROR_PROFILE.read_text(encoding='utf-8'))
@@ -210,13 +225,26 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual((out_dir / 'pypi-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 2)
 
+    def test_aarch64_and_arm64_install_exact_aarch64_recipe(self):
+        work = self.require_trusted_work()
+        for arch_arg in ('aarch64', 'arm64'):
+            with self.subTest(arch=arch_arg):
+                out_dir = work / f'out-{arch_arg}'
+                result = self.run_build('--arch', arch_arg, '--recipe-dir', str(out_dir), env=self.base_env(work))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((out_dir / 'python3.13-3.13.18+20261110.json').read_bytes(),
+                                 PYTHON_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'pypi-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
+                self.assertIn('; aarch64;', result.stdout)
+
     def test_unsupported_architecture_fails_without_writing(self):
         work = self.require_trusted_work()
         out_dir = work / 'arch-out'
-        for bad_arch in ('aarch64', 'arm64', 'riscv64'):
+        for bad_arch in ('riscv64', 'ppc64le'):
             with self.subTest(arch=bad_arch):
                 result = self.run_build('--arch', bad_arch, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertNotEqual(result.returncode, 0)
+                self.assertIn('aarch64', result.stderr)
                 self.assertIn('x86_64', result.stderr)
                 self.assertFalse(out_dir.exists())
 
@@ -344,6 +372,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
             (kit_copy / 'tests').mkdir(parents=True)
             shutil.copy2(BUILD_SH, kit_copy / 'build.sh')
             shutil.copy2(PYTHON_RECIPE, kit_copy / 'recipes/python3.13.x86_64.json')
+            shutil.copy2(PYTHON_ARM64_RECIPE, kit_copy / 'recipes/python3.13.aarch64.json')
             shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/pypi.json')
 
             env = {
@@ -372,8 +401,21 @@ class SandboxCrossValidationTests(unittest.TestCase):
             )
             self.assertEqual(custom_res.returncode, 0, custom_res.stderr)
 
+            arm_dir = work / 'arm64-out'
+            arm_res = subprocess.run(
+                ['bash', str(kit_copy / 'build.sh'), '--arch', 'aarch64', '--recipe-dir', str(arm_dir),
+                 '--no-register-hint'],
+                cwd=str(kit_copy),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(arm_res.returncode, 0, arm_res.stderr)
+
             out_dir = home / '.config/python-toolchain'
             recipe_out = out_dir / 'python3.13-3.13.18+20261110.json'
+            arm_recipe_out = arm_dir / 'python3.13-3.13.18+20261110.json'
             mirror_out = out_dir / 'pypi-mirror-1.json'
             custom_mirror_out = out_dir / 'corporate-pypi-mirror-1.json'
 
@@ -383,9 +425,10 @@ from pathlib import Path
 
 sandbox = Path(sys.argv[1])
 recipe_path = Path(sys.argv[2])
-mirror_path = Path(sys.argv[3])
-custom_mirror_path = Path(sys.argv[4])
-client_dir = Path(sys.argv[5])
+arm_recipe_path = Path(sys.argv[3])
+mirror_path = Path(sys.argv[4])
+custom_mirror_path = Path(sys.argv[5])
+client_dir = Path(sys.argv[6])
 
 sys.path.insert(0, str(sandbox / 'setup'))
 sys.path.insert(0, str(sandbox / 'network'))
@@ -394,9 +437,10 @@ import toolchains
 import mirrors
 import mirror_settings
 
-toolchains.check_recipe_location(recipe_path, os.environ)
-recipe = toolchains.load_recipe(recipe_path)
-assert recipe['name'] == 'python3.13' and recipe['default'] is False
+for path in (recipe_path, arm_recipe_path):
+    toolchains.check_recipe_location(path, os.environ)
+    recipe = toolchains.load_recipe(path)
+    assert recipe['name'] == 'python3.13' and recipe['default'] is False
 
 assert mirrors.main(['add', str(mirror_path)], env=os.environ) == 0
 assert mirrors.main(['add', str(custom_mirror_path)], env=os.environ) == 0
@@ -415,7 +459,7 @@ assert pip_env == {
 """
             xval = subprocess.run(
                 [sys.executable, '-I', '-c', checker,
-                 str(sandbox_root), str(recipe_out), str(mirror_out),
+                 str(sandbox_root), str(recipe_out), str(arm_recipe_out), str(mirror_out),
                  str(custom_mirror_out), str(work / 'client')],
                 cwd=str(kit_copy / 'tests'),
                 env=env,
@@ -600,6 +644,8 @@ class ReadmeTests(unittest.TestCase):
             'Windows (Podman Machine)',
             'macOS (Apple Silicon Podman Machine)',
             'recipes/python3.13.x86_64.json',
+            'recipes/python3.13.aarch64.json',
+            'd25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e',
             'mirrors/pypi.json',
             'aarch64',
             './build.sh',
