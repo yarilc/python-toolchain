@@ -22,7 +22,7 @@
   ],
   "notes": [
     "The runtime image's own python3 stays first on PATH; call python3.13 through env.sh and create virtual environments in the workspace, for example python3.13 -m venv .venv.",
-    "In mirror or provider mode, enable PyPI downloads with --container-mirror add <file> (for example the pypi mirror profile from python-toolchain) and select it via default or .sandbox-mirrors.json; PIP_INDEX_URL is then configured automatically."
+    "In mirror or provider mode, enable PyPI downloads with --hull-mirror add <file> (for example the pypi mirror profile from python-toolchain) and select it via default or .hull-mirrors.json; PIP_INDEX_URL is then configured automatically."
   ],
   "check": [
     "python3.13",

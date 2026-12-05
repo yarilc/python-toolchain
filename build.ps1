@@ -6,7 +6,7 @@ Installs the kit's sandbox Python 3.13 toolchain recipe
 
 .DESCRIPTION
 Nothing is built: the recipe pins an upstream python-build-standalone archive
-by SHA-256, and --container-toolchain add downloads, verifies, and extracts it
+by SHA-256, and --hull-toolchain add downloads, verifies, and extracts it
 on demand. The script copies the architecture-matched python3.13 recipe and the
 PyPI mirror profile to the output directory; it needs neither podman.exe nor a
 running Podman machine. The sandbox reaches Windows files through drive letters
@@ -47,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 $Tool = 'python3.13'
 $DefaultMirrorName = 'pypi'
 $MaxProfileBytes = 65536
-$Wrappers = 'sandbox-container, claude-container, codex-container, opencode-container, pi-container or antigravity-container'
+$Wrappers = 'hull-core, hull-amber, hull-jade, hull-slate, hull-quartz or hull-cobalt'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Exit-Build([string]$Message) {
@@ -325,16 +325,16 @@ if (-not $NoRegisterHint.IsPresent) {
     Write-Output ('Register the toolchain from PowerShell with any sandbox wrapper (' + $Wrappers + '), for example:')
     Write-Output ''
     Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
-    Write-Output ("  sandbox-container --container-toolchain add '" + $installedRecipe.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-toolchain add '" + $installedRecipe.Replace("'", "''") + "'")
     Write-Output ''
     Write-Output 'Optionally register and verify the PyPI mirror profile (for mirror or provider mode):'
     Write-Output ''
     Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
-    Write-Output ("  sandbox-container --container-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
-    Write-Output ("  sandbox-container --container-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
     if (-not $MirrorDefault.IsPresent) {
         Write-Output ''
-        Write-Output ('Because ' + $Tool + ' is non-default, select ' + $MirrorName + ' in a workspace .sandbox-mirrors.json or rerun with -MirrorDefault.')
+        Write-Output ('Because ' + $Tool + ' is non-default, select ' + $MirrorName + ' in a workspace .hull-mirrors.json or rerun with -MirrorDefault.')
     }
     Write-Output ''
     Write-Output 'Run registration commands as printed, not from your home directory: the wrappers refuse files inside the directory they run from.'

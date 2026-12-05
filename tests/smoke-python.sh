@@ -30,7 +30,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-toolchains_root=${SANDBOX_TOOLCHAINS_MOUNT:-/toolchains}
+toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 python_env=$toolchains_root/python3.13/env.sh
 
 # Confirm the runtime image's python3 is not shadowed before sourcing env.sh.
@@ -43,7 +43,7 @@ if runtime_python=$(command -v python3 2>/dev/null); then
 fi
 
 if [[ ! -r "$python_env" ]]; then
-    fail "python3.13 toolchain is unavailable ($python_env not found). Register python3.13-<version>.json with --container-toolchain add on the host (see README.md)."
+    fail "python3.13 toolchain is unavailable ($python_env not found). Register python3.13-<version>.json with --hull-toolchain add on the host (see README.md)."
 fi
 
 arch_raw=$(uname -m)
