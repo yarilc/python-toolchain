@@ -15,8 +15,8 @@ $mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'pypi.json'
 $onWindows = ([IO.Path]::DirectorySeparatorChar -eq '\')
 $tempRoot = if ($env:PYTHON_TOOLCHAIN_TEST_TMPDIR) {
     $env:PYTHON_TOOLCHAIN_TEST_TMPDIR
-} elseif ($env:SANDBOX_TEST_TMPDIR) {
-    $env:SANDBOX_TEST_TMPDIR
+} elseif ($env:HULL_TEST_TMPDIR) {
+    $env:HULL_TEST_TMPDIR
 } else {
     [IO.Path]::GetTempPath()
 }
@@ -119,12 +119,12 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($mirrorOut)) $expectedMirror 'mirror bytes differ'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name } | Sort-Object)
     Confirm-Condition ($files.Count -eq 2) ('unexpected file count: ' + ($files -join ', '))
-    $tcAddIdx = $r.Stdout.IndexOf("--container-toolchain add '" + $pythonOut.Replace("'", "''") + "'")
-    $mirrorAddIdx = $r.Stdout.IndexOf("--container-mirror add '" + $mirrorOut.Replace("'", "''") + "'")
+    $tcAddIdx = $r.Stdout.IndexOf("--hull-toolchain add '" + $pythonOut.Replace("'", "''") + "'")
+    $mirrorAddIdx = $r.Stdout.IndexOf("--hull-mirror add '" + $mirrorOut.Replace("'", "''") + "'")
     Confirm-Condition ($tcAddIdx -ge 0) 'missing toolchain add hint'
     Confirm-Condition ($mirrorAddIdx -gt $tcAddIdx) 'mirror add must follow toolchain add'
-    Confirm-Condition ($r.Stdout.Contains("sandbox-container --container-mirror verify 'pypi'")) 'missing mirror verify'
-    Confirm-Condition ($r.Stdout.Contains('.sandbox-mirrors.json')) 'missing non-default mirror selection note'
+    Confirm-Condition ($r.Stdout.Contains("hull-core --hull-mirror verify 'pypi'")) 'missing mirror verify'
+    Confirm-Condition ($r.Stdout.Contains('.hull-mirrors.json')) 'missing non-default mirror selection note'
 }
 
 Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
@@ -229,8 +229,8 @@ Invoke-TestCase 'Custom -MirrorName, -MirrorDefault, and -NoRegisterHint preserv
     Confirm-Condition ($upstreams.Count -eq 1 -and $upstreams[0].base_url -eq 'https://pypi.org/') 'base_url mismatch'
     $artifacts = @($upstreams[0].artifact_bases)
     Confirm-Condition ($artifacts.Count -eq 1 -and $artifacts[0].base_url -eq 'https://files.pythonhosted.org/packages/') 'artifact_bases mismatch'
-    Confirm-Condition (-not $r.Stdout.Contains('--container-toolchain add')) 'toolchain hint not suppressed'
-    Confirm-Condition (-not $r.Stdout.Contains('--container-mirror add')) 'mirror hint not suppressed'
+    Confirm-Condition (-not $r.Stdout.Contains('--hull-toolchain add')) 'toolchain hint not suppressed'
+    Confirm-Condition (-not $r.Stdout.Contains('--hull-mirror add')) 'mirror hint not suppressed'
 }
 
 Invoke-TestCase 'Invalid -MirrorName is rejected before writing' {

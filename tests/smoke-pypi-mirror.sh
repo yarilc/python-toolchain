@@ -35,7 +35,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-toolchains_root=${SANDBOX_TOOLCHAINS_MOUNT:-/toolchains}
+toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 python_env=$toolchains_root/python3.13/env.sh
 
 if [[ ! -r "$python_env" ]]; then
@@ -50,7 +50,7 @@ command -v python3.13 >/dev/null 2>&1 || fail "python3.13 is not on PATH after s
 case "${PIP_INDEX_URL:-}" in
     http://127.0.0.1:18081/mirror/*/simple/) ;;
     *)
-        fail "PIP_INDEX_URL does not target the local sandbox PyPI mirror (got: ${PIP_INDEX_URL:-<unset>}). Start a mirror or provider session with an active PyPI mirror profile via --mirror-default or .sandbox-mirrors.json (see README.md)."
+        fail "PIP_INDEX_URL does not target the local sandbox PyPI mirror (got: ${PIP_INDEX_URL:-<unset>}). Start a mirror or provider session with an active PyPI mirror profile via --mirror-default or .hull-mirrors.json (see README.md)."
         ;;
 esac
 

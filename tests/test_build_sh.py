@@ -33,7 +33,7 @@ def path_is_trusted(path):
 def trusted_temp_root():
     """Find a writable directory with trusted ancestors, or return None."""
     candidates = []
-    for var in ('PYTHON_TOOLCHAIN_TEST_TMPDIR', 'SANDBOX_TEST_TMPDIR'):
+    for var in ('PYTHON_TOOLCHAIN_TEST_TMPDIR', 'HULL_TEST_TMPDIR'):
         value = os.environ.get(var, '').strip()
         if value:
             candidates.append(Path(value))
@@ -50,10 +50,10 @@ def trusted_temp_root():
 
 
 def find_sandbox_container():
-    """Locate sibling sandbox-container checkout for real cross-validation, if present."""
-    override = os.environ.get('SANDBOX_CONTAINER_DIR', '').strip()
+    """Locate sibling hull-core checkout for real cross-validation, if present."""
+    override = os.environ.get('HULL_REFERENCE_DIR', '').strip()
     candidates = [Path(override)] if override else []
-    candidates.append(ROOT.parent / 'sandbox-container')
+    candidates.append(ROOT.parent / 'hull-core')
     for candidate in candidates:
         if (candidate / 'setup/toolchains.py').is_file() and (candidate / 'setup/mirrors.py').is_file():
             return candidate
@@ -81,7 +81,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         }])
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
         self.assertTrue(any('env.sh' in note and 'venv' in note for note in recipe['notes']))
-        self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+        self.assertTrue(any('--hull-mirror add <file>' in note for note in recipe['notes']))
 
     def test_python313_aarch64_recipe_is_pinned_schema_2(self):
         x86 = json.loads(PYTHON_RECIPE.read_text(encoding='utf-8'))
@@ -187,12 +187,12 @@ class BuildShTests(unittest.TestCase):
             sorted(p.name for p in out_dir.iterdir()),
             ['pypi-mirror-1.json', 'python3.13-3.13.18+20261110.json'],
         )
-        tc_idx = result.stdout.find('--container-toolchain add ' + str(recipe_out))
-        mirror_idx = result.stdout.find('--container-mirror add ' + str(mirror_out))
+        tc_idx = result.stdout.find('--hull-toolchain add ' + str(recipe_out))
+        mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
         self.assertGreater(tc_idx, -1)
         self.assertGreater(mirror_idx, tc_idx)
-        self.assertIn('sandbox-container --container-mirror verify pypi', result.stdout)
-        self.assertIn('.sandbox-mirrors.json', result.stdout)
+        self.assertIn('hull-core --hull-mirror verify pypi', result.stdout)
+        self.assertIn('.hull-mirrors.json', result.stdout)
 
     def test_xdg_config_home_arch_normalization_and_special_chars(self):
         work = self.require_trusted_work()
@@ -307,8 +307,8 @@ class BuildShTests(unittest.TestCase):
         result = self.run_build('--arch', 'x86_64', script=kit_copy / 'build.sh', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         expected_cd = f'cd {kit_copy / "tests"} && '
-        self.assertIn(expected_cd + 'sandbox-container --container-toolchain add', result.stdout)
-        self.assertIn(expected_cd + 'sandbox-container --container-mirror add', result.stdout)
+        self.assertIn(expected_cd + 'hull-core --hull-toolchain add', result.stdout)
+        self.assertIn(expected_cd + 'hull-core --hull-mirror add', result.stdout)
 
     def test_custom_mirror_name_default_preserves_artifact_bases_and_no_register_hint(self):
         work = self.require_trusted_work()
@@ -335,8 +335,8 @@ class BuildShTests(unittest.TestCase):
             'base_url': 'https://pypi.org/',
             'artifact_bases': [{'base_url': 'https://files.pythonhosted.org/packages/'}],
         }])
-        self.assertNotIn('--container-toolchain add', result.stdout)
-        self.assertNotIn('--container-mirror add', result.stdout)
+        self.assertNotIn('--hull-toolchain add', result.stdout)
+        self.assertNotIn('--hull-mirror add', result.stdout)
 
     def test_rejects_invalid_mirror_name_without_writing(self):
         work = self.require_trusted_work()
@@ -353,7 +353,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
     def test_installed_files_pass_sandbox_container_validation(self):
         sandbox_root = find_sandbox_container()
         if sandbox_root is None:
-            self.skipTest('Sibling sandbox-container checkout not found; set SANDBOX_CONTAINER_DIR to cross-validate')
+            self.skipTest('Sibling hull-core checkout not found; set HULL_REFERENCE_DIR to cross-validate')
         trusted_root = trusted_temp_root()
         if trusted_root is None:
             self.skipTest('No private trusted temp root found; set PYTHON_TOOLCHAIN_TEST_TMPDIR to a 0700 directory')
@@ -553,7 +553,7 @@ class SmokeScriptTests(unittest.TestCase):
     def test_smoke_python_reports_missing_toolchain_with_no_leftovers(self):
         workspace = self.work / 'ws-missing'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SANDBOX_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
+        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-python.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
@@ -567,7 +567,7 @@ class SmokeScriptTests(unittest.TestCase):
         workspace.mkdir()
         env = {
             'PATH': f"{tc_root / 'python3.13/bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-            'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root),
+            'HULL_TOOLCHAINS_MOUNT': str(tc_root),
         }
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-python.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
@@ -579,7 +579,7 @@ class SmokeScriptTests(unittest.TestCase):
         tc_root = self.make_fake_toolchain()
         workspace = self.work / 'ws-ok'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root)}
+        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-python.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -592,14 +592,14 @@ class SmokeScriptTests(unittest.TestCase):
         workspace.mkdir()
         base = {
             'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
-            'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root),
+            'HULL_TOOLCHAINS_MOUNT': str(tc_root),
         }
 
         no_index = subprocess.run(['bash', str(ROOT / 'tests/smoke-pypi-mirror.sh')], cwd=str(workspace),
                                   env=base, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(no_index.returncode, 0)
         self.assertIn('PIP_INDEX_URL', no_index.stderr)
-        self.assertIn('.sandbox-mirrors.json', no_index.stderr)
+        self.assertIn('.hull-mirrors.json', no_index.stderr)
 
         extra_index = subprocess.run(
             ['bash', str(ROOT / 'tests/smoke-pypi-mirror.sh')], cwd=str(workspace),
@@ -656,17 +656,17 @@ class ReadmeTests(unittest.TestCase):
             '--mirror-default',
             '--no-register-hint',
             '-MirrorDefault',
-            '--container-toolchain add',
-            '--container-toolchain remove python3.13',
-            '--container-mirror add',
-            '--container-mirror verify pypi',
-            '--container-mirror remove pypi',
+            '--hull-toolchain add',
+            '--hull-toolchain remove python3.13',
+            '--hull-mirror add',
+            '--hull-mirror verify pypi',
+            '--hull-mirror remove pypi',
             '/toolchains/python3.13/env.sh',
             'python3.13 -m venv .venv',
             'PIP_CACHE_DIR=/tmp/pip-cache',
             'PIP_INDEX_URL',
             'PIP_EXTRA_INDEX_URL',
-            '.sandbox-mirrors.json',
+            '.hull-mirrors.json',
             'host CA trust',
             'tests/smoke-python.sh',
             'tests/smoke-pypi-mirror.sh',
