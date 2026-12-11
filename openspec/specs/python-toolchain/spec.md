@@ -7,15 +7,15 @@ Provides a standalone, reproducible Python 3.13 toolchain recipe and a companion
 ## Requirements
 
 ### Requirement: Publish a pinned Python 3.13 recipe
-The project SHALL publish schema 2 recipes `recipes/python3.13.<arch>.json` for both `x86_64` and `aarch64`. Each recipe SHALL pin the `astral-sh/python-build-standalone` `3.13.18+20261110` HTTPS archive by SHA-256 with `strip_components: 1`, set `path: ["bin"]`, `PIP_CACHE_DIR=/tmp/pip-cache`, `registries: ["pypi"]`, `check: ["python3.13", "--version"]`, and `default: false`, with notes under 300 characters referencing `--hull-mirror add <file>`.
+The project SHALL publish schema 2 recipes `recipes/python3.13.<arch>.json` for both `x86_64` and `aarch64`. Each recipe SHALL pin the `astral-sh/python-build-standalone` `3.13.18+20261210` HTTPS archive by SHA-256 with `strip_components: 1`, set `path: ["bin"]`, `PIP_CACHE_DIR=/tmp/pip-cache`, `registries: ["pypi"]`, `check: ["python3.13", "--version"]`, and `default: false`, with notes under 300 characters referencing `--hull-mirror add <file>`.
 
-#### Scenario: Recipe pins CPython 3.13.18+20261110 by SHA-256
+#### Scenario: Recipe pins CPython 3.13.18+20261210 by SHA-256
 - **WHEN** an operator or test inspects `recipes/python3.13.x86_64.json`
-- **THEN** it conforms to sandbox toolchain schema 2, pins `https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz` with SHA-256 `50c774f6674740739f791c05a9177ed03e2fe02abebda9bca3512eb7309b37cc`, sets `default: false` and `registries: ["pypi"]`, and validates under sandbox toolchain policy
+- **THEN** it conforms to sandbox toolchain schema 2, pins `https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.13.18%2B20261210-x86_64-unknown-linux-gnu-install_only.tar.gz` with SHA-256 `68dec75089e0cf3614071671a383e26ea5b7b76cf803da893f1b2b2fb1f832ea`, sets `default: false` and `registries: ["pypi"]`, and validates under sandbox toolchain policy
 
-#### Scenario: Recipe pins CPython 3.13.18+20261110 for aarch64 by SHA-256
+#### Scenario: Recipe pins CPython 3.13.18+20261210 for aarch64 by SHA-256
 - **WHEN** an operator or test inspects `recipes/python3.13.aarch64.json`
-- **THEN** it conforms to sandbox toolchain schema 2, pins `https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz` with SHA-256 `d25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e` and `strip_components: 1`, and keeps the same version, `default`, `path`, `env`, `registries`, `notes`, and `check` as `recipes/python3.13.x86_64.json`
+- **THEN** it conforms to sandbox toolchain schema 2, pins `https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.13.18%2B20261210-aarch64-unknown-linux-gnu-install_only.tar.gz` with SHA-256 `a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5` and `strip_components: 1`, and keeps the same version, `default`, `path`, `env`, `registries`, `notes`, and `check` as `recipes/python3.13.x86_64.json`
 
 #### Scenario: Register the Python 3.13 toolchain
 - **WHEN** an operator runs the printed `--hull-toolchain add` command for `python3.13` with any shared wrapper
@@ -33,15 +33,15 @@ The project SHALL ship `mirrors/pypi.json` conforming to sandbox mirror schema 1
 
 #### Scenario: Default install on Linux or WSL2
 - **WHEN** a non-root operator runs `./build.sh` on `x86_64` with `XDG_CONFIG_HOME` unset
-- **THEN** `~/.config/python-toolchain` exists with mode `0700`, holds exact byte copies `python3.13-3.13.18+20261110.json` and `pypi-mirror-1.json`, and leaves no temporary files behind
+- **THEN** `~/.config/python-toolchain` exists with mode `0700`, holds exact byte copies `python3.13-3.13.18+20261210.json` and `pypi-mirror-1.json`, and leaves no temporary files behind
 
 #### Scenario: Install on aarch64 or Apple Silicon macOS
 - **WHEN** a non-root operator runs `./build.sh` on an `aarch64` Linux host or an Apple Silicon Mac (`arm64`), or passes `--arch aarch64` / `--arch arm64` (or `-Arch aarch64` / `-Arch arm64` in `build.ps1`)
-- **THEN** `python3.13-3.13.18+20261110.json` matches `recipes/python3.13.aarch64.json` byte for byte alongside `pypi-mirror-1.json` without calling Podman
+- **THEN** `python3.13-3.13.18+20261210.json` matches `recipes/python3.13.aarch64.json` byte for byte alongside `pypi-mirror-1.json` without calling Podman
 
 #### Scenario: Default install on Windows
 - **WHEN** an operator runs `.\build.ps1` on `x86_64` from Windows PowerShell 5.1 or PowerShell 7 with the kit on a local drive
-- **THEN** `%LOCALAPPDATA%\python-toolchain` holds `python3.13-3.13.18+20261110.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) without using the Podman machine
+- **THEN** `%LOCALAPPDATA%\python-toolchain` holds `python3.13-3.13.18+20261210.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) without using the Podman machine
 
 #### Scenario: Custom mirror name and default flag
 - **WHEN** an operator passes `--mirror-name corporate-pypi --mirror-default` (or PowerShell equivalents)

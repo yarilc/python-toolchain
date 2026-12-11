@@ -113,7 +113,7 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     $outDir = Join-Path $localAppData 'python-toolchain'
-    $pythonOut = Join-Path $outDir 'python3.13-3.13.18+20261110.json'
+    $pythonOut = Join-Path $outDir 'python3.13-3.13.18+20261210.json'
     $mirrorOut = Join-Path $outDir 'pypi-mirror-1.json'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($pythonOut)) $expectedPython 'python3.13 bytes differ'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($mirrorOut)) $expectedMirror 'mirror bytes differ'
@@ -132,7 +132,7 @@ Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
     $outDir = Join-Path $work "operator's python dir"
     $r = Invoke-BuildScript $buildScript ('-Arch amd64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'python3.13-3.13.18+20261110.json') -PathType Leaf) 'python3.13 missing'
+    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'python3.13-3.13.18+20261210.json') -PathType Leaf) 'python3.13 missing'
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'pypi-mirror-1.json') -PathType Leaf) 'mirror missing'
     Confirm-Condition ($r.Stdout.Contains("operator''s python dir")) ('apostrophe not doubled: ' + $r.Stdout)
 }
@@ -141,12 +141,12 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
     param($work)
     $outDir = Join-Path $work 'out'
     [void][IO.Directory]::CreateDirectory($outDir)
-    foreach ($name in @('python3.13-3.13.18+20261110.json', 'pypi-mirror-1.json')) {
+    foreach ($name in @('python3.13-3.13.18+20261210.json', 'pypi-mirror-1.json')) {
         [IO.File]::WriteAllText((Join-Path $outDir $name), '{"stale": true}')
     }
     $r = Invoke-BuildScript $buildScript ('-Arch x64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'python3.13-3.13.18+20261110.json'))) $expectedPython 'python3.13 stale'
+    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'python3.13-3.13.18+20261210.json'))) $expectedPython 'python3.13 stale'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'pypi-mirror-1.json'))) $expectedMirror 'mirror stale'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
     Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
@@ -158,7 +158,7 @@ Invoke-TestCase 'aarch64 and arm64 select exact aarch64 recipe' {
         $outDir = Join-Path $work ('out-' + $archArg)
         $r = Invoke-BuildScript $buildScript ('-Arch ' + $archArg + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
         Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'python3.13-3.13.18+20261110.json'))) $expectedPythonArm64 ('python3.13 arm64 bytes differ for ' + $archArg)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'python3.13-3.13.18+20261210.json'))) $expectedPythonArm64 ('python3.13 arm64 bytes differ for ' + $archArg)
         Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'pypi-mirror-1.json'))) $expectedMirror 'mirror bytes differ'
     }
 }

@@ -65,7 +65,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         recipe = json.loads(PYTHON_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(recipe['schema'], 2)
         self.assertEqual(recipe['name'], 'python3.13')
-        self.assertEqual(recipe['version'], '3.13.18+20261110')
+        self.assertEqual(recipe['version'], '3.13.18+20261210')
         self.assertIs(recipe['default'], False)
         self.assertEqual(recipe['path'], ['bin'])
         self.assertEqual(recipe['env'], {'PIP_CACHE_DIR': {'value': '/tmp/pip-cache'}})
@@ -73,10 +73,10 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertEqual(recipe['check'], ['python3.13', '--version'])
         self.assertEqual(recipe['sources'], [{
             'url': (
-                'https://github.com/astral-sh/python-build-standalone/releases/download/20261110/'
-                'cpython-3.13.18%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz'
+                'https://github.com/astral-sh/python-build-standalone/releases/download/20261210/'
+                'cpython-3.13.18%2B20261210-x86_64-unknown-linux-gnu-install_only.tar.gz'
             ),
-            'sha256': '50c774f6674740739f791c05a9177ed03e2fe02abebda9bca3512eb7309b37cc',
+            'sha256': '68dec75089e0cf3614071671a383e26ea5b7b76cf803da893f1b2b2fb1f832ea',
             'strip_components': 1,
         }])
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
@@ -88,10 +88,10 @@ class RecipeAndMirrorTests(unittest.TestCase):
         arm = json.loads(PYTHON_ARM64_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(arm['sources'], [{
             'url': (
-                'https://github.com/astral-sh/python-build-standalone/releases/download/20261110/'
-                'cpython-3.13.18%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz'
+                'https://github.com/astral-sh/python-build-standalone/releases/download/20261210/'
+                'cpython-3.13.18%2B20261210-aarch64-unknown-linux-gnu-install_only.tar.gz'
             ),
-            'sha256': 'd25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e',
+            'sha256': 'a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5',
             'strip_components': 1,
         }])
         for key in ('schema', 'name', 'version', 'path', 'env', 'registries', 'notes', 'check', 'default'):
@@ -177,7 +177,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
         out_dir = home / '.config/python-toolchain'
-        recipe_out = out_dir / 'python3.13-3.13.18+20261110.json'
+        recipe_out = out_dir / 'python3.13-3.13.18+20261210.json'
         mirror_out = out_dir / 'pypi-mirror-1.json'
         self.assertTrue(out_dir.is_dir())
         self.assertEqual(stat.S_IMODE(out_dir.stat().st_mode), 0o700)
@@ -185,7 +185,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(mirror_out.read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(
             sorted(p.name for p in out_dir.iterdir()),
-            ['pypi-mirror-1.json', 'python3.13-3.13.18+20261110.json'],
+            ['pypi-mirror-1.json', 'python3.13-3.13.18+20261210.json'],
         )
         tc_idx = result.stdout.find('--hull-toolchain add ' + str(recipe_out))
         mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
@@ -204,24 +204,24 @@ class BuildShTests(unittest.TestCase):
         env['XDG_CONFIG_HOME'] = str(xdg)
         result = self.run_build('--arch', 'amd64', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((xdg / 'python-toolchain/python3.13-3.13.18+20261110.json').is_file())
+        self.assertTrue((xdg / 'python-toolchain/python3.13-3.13.18+20261210.json').is_file())
         self.assertTrue((xdg / 'python-toolchain/pypi-mirror-1.json').is_file())
 
         spaced = work / "operator's python dir"
         result = self.run_build('--arch', 'x64', '--recipe-dir', str(spaced), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("operator'\"'\"'s python dir/python3.13-3.13.18+20261110.json", result.stdout)
+        self.assertIn("operator'\"'\"'s python dir/python3.13-3.13.18+20261210.json", result.stdout)
         self.assertIn("operator'\"'\"'s python dir/pypi-mirror-1.json", result.stdout)
 
     def test_atomic_reinstall_replaces_both_files(self):
         work = self.require_trusted_work()
         out_dir = work / 'out'
         out_dir.mkdir(mode=0o700)
-        for name in ('python3.13-3.13.18+20261110.json', 'pypi-mirror-1.json'):
+        for name in ('python3.13-3.13.18+20261210.json', 'pypi-mirror-1.json'):
             (out_dir / name).write_text('{"stale": true}\n', encoding='utf-8')
         result = self.run_build('--arch', 'x86_64', '--recipe-dir', str(out_dir), env=self.base_env(work))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((out_dir / 'python3.13-3.13.18+20261110.json').read_bytes(), PYTHON_RECIPE.read_bytes())
+        self.assertEqual((out_dir / 'python3.13-3.13.18+20261210.json').read_bytes(), PYTHON_RECIPE.read_bytes())
         self.assertEqual((out_dir / 'pypi-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 2)
 
@@ -232,7 +232,7 @@ class BuildShTests(unittest.TestCase):
                 out_dir = work / f'out-{arch_arg}'
                 result = self.run_build('--arch', arch_arg, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual((out_dir / 'python3.13-3.13.18+20261110.json').read_bytes(),
+                self.assertEqual((out_dir / 'python3.13-3.13.18+20261210.json').read_bytes(),
                                  PYTHON_ARM64_RECIPE.read_bytes())
                 self.assertEqual((out_dir / 'pypi-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
                 self.assertIn('; aarch64;', result.stdout)
@@ -414,8 +414,8 @@ class SandboxCrossValidationTests(unittest.TestCase):
             self.assertEqual(arm_res.returncode, 0, arm_res.stderr)
 
             out_dir = home / '.config/python-toolchain'
-            recipe_out = out_dir / 'python3.13-3.13.18+20261110.json'
-            arm_recipe_out = arm_dir / 'python3.13-3.13.18+20261110.json'
+            recipe_out = out_dir / 'python3.13-3.13.18+20261210.json'
+            arm_recipe_out = arm_dir / 'python3.13-3.13.18+20261210.json'
             mirror_out = out_dir / 'pypi-mirror-1.json'
             custom_mirror_out = out_dir / 'corporate-pypi-mirror-1.json'
 
@@ -583,7 +583,7 @@ class SmokeScriptTests(unittest.TestCase):
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-python.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Python offline smoke test passed (python3.13 3.13.18+20261110).', result.stdout)
+        self.assertIn('Python offline smoke test passed (python3.13 3.13.18+20261210).', result.stdout)
         self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_pypi_mirror_checks_env_and_cleans_up(self):
@@ -645,7 +645,7 @@ class ReadmeTests(unittest.TestCase):
             'macOS (Apple Silicon Podman Machine)',
             'recipes/python3.13.x86_64.json',
             'recipes/python3.13.aarch64.json',
-            'd25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e',
+            'a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5',
             'mirrors/pypi.json',
             'aarch64',
             './build.sh',

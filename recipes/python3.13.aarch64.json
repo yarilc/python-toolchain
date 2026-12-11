@@ -1,11 +1,11 @@
 {
   "schema": 2,
   "name": "python3.13",
-  "version": "3.13.18+20261110",
+  "version": "3.13.18+20261210",
   "sources": [
     {
-      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
-      "sha256": "d25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.13.18%2B20261210-aarch64-unknown-linux-gnu-install_only.tar.gz",
+      "sha256": "a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5",
       "strip_components": 1
     }
   ],
