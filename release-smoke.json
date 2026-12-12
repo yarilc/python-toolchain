@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "runs": [
+    {
+      "arch": "x86_64",
+      "commit": "7e23de8a538708a827b1b74cd9619adb5d67a738",
+      "date": "2026-12-11",
+      "operator": "yarilc",
+      "host": "Windows 11 x86_64, Podman machine",
+      "tests": {
+        "tests/smoke-python.sh": "pass"
+      }
+    },
+    {
+      "arch": "aarch64",
+      "commit": "7e23de8a538708a827b1b74cd9619adb5d67a738",
+      "date": "2026-12-12",
+      "operator": "yarilc",
+      "host": "r2m6 (macOS Apple Silicon, Podman machine)",
+      "tests": {
+        "tests/smoke-python.sh": "pass"
+      }
+    }
+  ]
+}
