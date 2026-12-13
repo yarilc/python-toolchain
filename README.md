@@ -24,6 +24,16 @@ Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `h
 
 **Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--hull-toolchain add` and `--hull-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
 
+### Releases
+
+Install the kit from its [GitHub Releases](https://github.com/yarilc/python-toolchain/releases), not from a clone: `main` can hold changes that no release has smoke-tested yet. Each release publishes the kit in two formats, `python-toolchain-vX.Y.Z.tar.gz` and `python-toolchain-vX.Y.Z.zip`, with `SHA256SUMS` and a build provenance attestation for each archive. The archive holds everything the operator steps below use; tests, planning files and CI configuration stay in the repository.
+
+The steps below install version `1.0.0`, the version of this README. Before you run the archive's files, verify both:
+- **Checksum:** detects a damaged or incomplete download.
+- **Attestation:** `gh attestation verify` checks, with the [GitHub CLI](https://cli.github.com/), that the archive was built by this repository's release workflow. If you cannot install the GitHub CLI, the checksum alone still detects a damaged download, but it does not prove where the archive came from.
+
+Each archive extracts into its own versioned directory, such as `python-toolchain-v1.0.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
+
 ### Linux and WSL2
 
 Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
@@ -35,15 +45,28 @@ Prerequisites:
   ```
 - a configured sandbox wrapper (`--hull-setup`);
 - Python 3 (also required by the sandbox wrappers);
-- on standalone WSL2, keep this checkout and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
+- on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - HTTPS access to GitHub Releases (`github.com`) during toolchain registration only so `--hull-toolchain add` can fetch and SHA-256-verify the `python-build-standalone` archive (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if your distribution created `~/.config` with `0775`).
+
+#### Install from a release
+
+Download the release into `~/kits`, verify it and extract it:
+
+```bash
+mkdir -p ~/kits && cd ~/kits
+curl -fLO https://github.com/yarilc/python-toolchain/releases/download/v1.0.0/python-toolchain-v1.0.0.tar.gz
+curl -fLO https://github.com/yarilc/python-toolchain/releases/download/v1.0.0/SHA256SUMS
+grep ' python-toolchain-v1.0.0.tar.gz$' SHA256SUMS | sha256sum -c -
+gh attestation verify python-toolchain-v1.0.0.tar.gz --repo yarilc/python-toolchain \
+  --signer-workflow yarilc/python-toolchain/.github/workflows/release.yml
+tar -xzf python-toolchain-v1.0.0.tar.gz
+```
 
 Install the Python 3.13 recipe and PyPI mirror profile:
 
 ```bash
-git clone https://github.com/yarilc/python-toolchain.git ~/kits/python-toolchain
-cd ~/kits/python-toolchain
+cd ~/kits/python-toolchain-v1.0.0
 ./build.sh
 ```
 
@@ -54,17 +77,17 @@ Useful options for `build.sh`:
 - `--mirror-default`: set `"default": true` on the installed mirror profile (default: `false`; recommended if you want PyPI active in every `mirror`/`provider` session without a per-workspace `.hull-mirrors.json`).
 - `--no-register-hint`: omit installed paths and registration commands from stdout.
 
-With the clone in `~/kits/python-toolchain`, `build.sh` prints separate toolchain and optional mirror commands:
+With the kit in `~/kits/python-toolchain-v1.0.0`, `build.sh` prints separate toolchain and optional mirror commands:
 
 ```bash
-cd /home/me/kits/python-toolchain && hull-core --hull-toolchain add /home/me/.config/python-toolchain/python3.13-3.13.18+20261210.json
+cd /home/me/kits/python-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/python-toolchain/python3.13-3.13.18+20261210.json
 
 # Optional (only if you want PyPI downloads in mirror or provider mode):
-cd /home/me/kits/python-toolchain && hull-core --hull-mirror add /home/me/.config/python-toolchain/pypi-mirror-1.json
+cd /home/me/kits/python-toolchain-v1.0.0 && hull-core --hull-mirror add /home/me/.config/python-toolchain/pypi-mirror-1.json
 hull-core --hull-mirror verify pypi
 ```
 
-Any wrapper works in place of `hull-core`. If the kit is cloned directly inside `~` (`~/python-toolchain`), `build.sh` automatically prints `cd ~/python-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
+Any wrapper works in place of `hull-core`.
 
 Managing the installed toolchain and mirror profile:
 
@@ -85,25 +108,45 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
-- this checkout and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
+- the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - HTTPS access to GitHub Releases from the machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
 
-From PowerShell in this checkout on a local drive:
+#### Install from a release
+
+From PowerShell, download the release into `C:\Kits`, compare the archive with its `SHA256SUMS` line, verify its attestation and extract it:
 
 ```powershell
-git clone https://github.com/yarilc/python-toolchain.git C:\Kits\python-toolchain
-cd C:\Kits\python-toolchain
+New-Item -ItemType Directory -Force -Path C:\Kits | Out-Null
+Set-Location -LiteralPath C:\Kits
+Invoke-WebRequest -UseBasicParsing -OutFile python-toolchain-v1.0.0.zip -Uri https://github.com/yarilc/python-toolchain/releases/download/v1.0.0/python-toolchain-v1.0.0.zip
+Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/python-toolchain/releases/download/v1.0.0/SHA256SUMS
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath python-toolchain-v1.0.0.zip).Hash.ToLowerInvariant()
+if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  python-toolchain-v1.0.0.zip" })) { throw 'python-toolchain-v1.0.0.zip does not match SHA256SUMS' }
+gh attestation verify python-toolchain-v1.0.0.zip --repo yarilc/python-toolchain --signer-workflow yarilc/python-toolchain/.github/workflows/release.yml
+Expand-Archive -LiteralPath python-toolchain-v1.0.0.zip -DestinationPath C:\Kits
+```
+
+If you downloaded the archive with a browser instead, Windows marks the extracted scripts as downloaded from the internet and `RemoteSigned` refuses to run them. After verifying the archive, unblock them once:
+
+```powershell
+Get-ChildItem -LiteralPath C:\Kits\python-toolchain-v1.0.0 -Recurse | Unblock-File
+```
+
+Then build from the extracted directory:
+
+```powershell
+Set-Location -LiteralPath C:\Kits\python-toolchain-v1.0.0
 .\build.ps1
 ```
 
 `build.ps1` does not call `podman.exe` or the Podman Machine. It writes `python3.13-3.13.18+20261210.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\python-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Kits\python-toolchain'
+Set-Location -LiteralPath 'C:\Kits\python-toolchain-v1.0.0'
 hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\python-toolchain\python3.13-3.13.18+20261210.json'
 
 # Optional (only if you want PyPI downloads in mirror or provider mode):
-Set-Location -LiteralPath 'C:\Kits\python-toolchain'
+Set-Location -LiteralPath 'C:\Kits\python-toolchain-v1.0.0'
 hull-core --hull-mirror add 'C:\Users\me\AppData\Local\python-toolchain\pypi-mirror-1.json'
 hull-core --hull-mirror verify 'pypi'
 ```
@@ -120,15 +163,28 @@ Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm6
 
 Prerequisites:
 - a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
-- keep this checkout and `--recipe-dir` under your shared Mac home directory (`~/kits/python-toolchain`, `~/.config/python-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
+- keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/python-toolchain-v1.0.0`, `~/.config/python-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - HTTPS access to GitHub Releases (`github.com`) from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
 
-From your Mac terminal:
+#### Install from a release
+
+From your Mac terminal, download the release into `~/kits`, verify it and extract it (macOS uses `shasum -a 256` for the checksum):
 
 ```bash
-git clone https://github.com/yarilc/python-toolchain.git ~/kits/python-toolchain
-cd ~/kits/python-toolchain
+mkdir -p ~/kits && cd ~/kits
+curl -fLO https://github.com/yarilc/python-toolchain/releases/download/v1.0.0/python-toolchain-v1.0.0.tar.gz
+curl -fLO https://github.com/yarilc/python-toolchain/releases/download/v1.0.0/SHA256SUMS
+grep ' python-toolchain-v1.0.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+gh attestation verify python-toolchain-v1.0.0.tar.gz --repo yarilc/python-toolchain \
+  --signer-workflow yarilc/python-toolchain/.github/workflows/release.yml
+tar -xzf python-toolchain-v1.0.0.tar.gz
+```
+
+Then build from the extracted directory:
+
+```bash
+cd ~/kits/python-toolchain-v1.0.0
 ./build.sh
 ```
 
@@ -162,11 +218,35 @@ Environment variable configured by `env.sh`:
 - When active, the sandbox launcher sets `PIP_INDEX_URL=http://127.0.0.1:18081/mirror/<name>/pypi/simple/` and clears `PIP_EXTRA_INDEX_URL=""`. The local mirror rewrites Simple API links for `https://files.pythonhosted.org/packages/` while preserving package SHA-256 hashes and metadata.
 - For private or LAN PyPI indices (Artifactory, Nexus, devpi), adapt [mirrors/pypi.json](mirrors/pypi.json) with your index root HTTPS `base_url`, any separate wheel/sdist `artifact_bases`, and optional LAN `addresses`.
 
-## Verification and smoke tests
+## Verifying an installation
+
+After registration, check the toolchain from the host with any wrapper:
+
+```bash
+hull-core --hull-toolchain verify python3.13
+```
+
+Inside a new session, `. /toolchains/python3.13/env.sh && python3.13 --version` runs offline.
+
+## Upgrading and rolling back
+
+- **Upgrading:** install the new release next to the current one, as in your platform's section, for example into `~/kits/python-toolchain-vX.Y.Z/` or `C:\Kits\python-toolchain-vX.Y.Z\`. Run its `./build.sh` or `.\build.ps1` and the printed `--hull-toolchain add` command and optionally `--hull-mirror add`. The new version replaces `python3.13` atomically. Keep the previous directory until you no longer need to roll back, then delete it with its archive.
+- **Rolling back:** in the previous version's directory, run `./build.sh` or `.\build.ps1` again with the same options, then its printed `--hull-toolchain add` command. This registers the previous recipe again.
+
+## Maintainers: working from a clone
+
+Kit maintainers work from a clone of `main`, which can hold unreleased changes:
+
+```bash
+git clone https://github.com/yarilc/python-toolchain.git ~/kits/python-toolchain
+cd ~/kits/python-toolchain
+```
+
+Update the clone with `git pull`. Build and register from the clone as an operator does from a release. If the kit is cloned directly inside `~` (`~/python-toolchain`), `build.sh` automatically prints `cd ~/python-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
 
 ### Session smoke tests
 
-Run inside a sandbox session started from this checkout (or any writable project directory):
+Run inside a sandbox session started from the clone (or any writable project directory holding it):
 
 ```bash
 # Offline session (fresh shell, without sourcing env.sh beforehand):
@@ -199,26 +279,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
 pwsh -NoProfile -File tests/build_ps1_tests.ps1
 ```
 
-## Upgrading and rolling back
+### Releasing
 
-- **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--hull-toolchain add` command and optionally `--hull-mirror add`.
-- **Rolling back:** register the previous `python3.13-<old-version>.json` file again with `--hull-toolchain add`.
-
-## Releases
-
-Each kit version is published as a GitHub Release of
-[`yarilc/python-toolchain`](https://github.com/yarilc/python-toolchain/releases) with a source
-archive in two formats (`python-toolchain-vX.Y.Z.tar.gz` and `.zip`), `SHA256SUMS` and
-a build provenance attestation for each file. Download the archive and
-`SHA256SUMS`, then verify them before use:
-
-```bash
-sha256sum -c --ignore-missing SHA256SUMS
-gh attestation verify python-toolchain-vX.Y.Z.tar.gz --repo yarilc/python-toolchain
-```
-
-The archive holds the files an operator needs to build and register the
-toolchain; tests, planning files and CI configuration stay in the repository.
+A release bumps `VERSION` and updates this README's release names and download paths to the new version in the same commit: the release packaging refuses a README that names another version.
 
 Before a version is tagged, an operator runs the offline smoke tests
 (`tests/smoke-python.sh`) in Hull sessions on x86_64 and on aarch64 and records both runs in
