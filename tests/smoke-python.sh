@@ -2,8 +2,9 @@
 # Offline smoke test for the Python 3.13 sandbox toolchain inside a sandbox
 # session.
 #
-# Run inside an offline sandbox session from a writable workspace directory
-# (without sourcing /toolchains/python3.13/env.sh beforehand):
+# Run inside an offline sandbox session from a writable workspace directory, in a
+# Hull release whose sessions provide /hull-cache and /hull-scratch (without
+# sourcing /toolchains/python3.13/env.sh beforehand):
 #   bash tests/smoke-python.sh
 set -Eeuo pipefail
 
@@ -30,6 +31,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# The recipe keeps the pip cache in /hull-cache, which Hull sessions provide, with
+# /hull-scratch, from the release that added them.
+if [[ "${HULL_CACHE_DIR:-}" != /hull-cache || "${HULL_SCRATCH_DIR:-}" != /hull-scratch ]]; then
+    fail 'requires a Hull release whose sessions set HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch; see the README prerequisites'
+fi
+
 toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 python_env=$toolchains_root/python3.13/env.sh
 
@@ -69,8 +76,8 @@ py_bin=$(command -v python3.13 2>/dev/null || true)
 [[ "$py_bin" == "$toolchains_root/python3.13/bin/python3.13" ]] \
     || fail "Expected python3.13 at $toolchains_root/python3.13/bin/python3.13, got: $py_bin"
 
-[[ "${PIP_CACHE_DIR:-}" == '/tmp/pip-cache' ]] \
-    || fail "Expected PIP_CACHE_DIR=/tmp/pip-cache, got: ${PIP_CACHE_DIR:-<unset>}"
+[[ "${PIP_CACHE_DIR:-}" == '/hull-cache/pip' ]] \
+    || fail "Expected PIP_CACHE_DIR=/hull-cache/pip, got: ${PIP_CACHE_DIR:-<unset>}"
 
 py_out=$(python3.13 --version 2>&1) || fail "python3.13 --version failed."
 case "$py_out" in

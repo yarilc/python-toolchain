@@ -35,6 +35,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# The recipe keeps the pip cache in /hull-cache, which Hull sessions provide, with
+# /hull-scratch, from the release that added them.
+if [[ "${HULL_CACHE_DIR:-}" != /hull-cache || "${HULL_SCRATCH_DIR:-}" != /hull-scratch ]]; then
+    fail 'requires a Hull release whose sessions set HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch; see the README prerequisites'
+fi
+
 toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 python_env=$toolchains_root/python3.13/env.sh
 
@@ -58,6 +64,8 @@ if [[ -n "${PIP_EXTRA_INDEX_URL:-}" ]]; then
     fail "PIP_EXTRA_INDEX_URL must be empty in mirror mode (got: $PIP_EXTRA_INDEX_URL)."
 fi
 
+# pip runs with --no-cache-dir below, so that packages already in the persistent
+# /hull-cache cache cannot satisfy the install without the mirror.
 work=$(mktemp -d "$PWD/.pypi-mirror-smoke.XXXXXX") || fail "Could not create a temporary directory in $PWD."
 python3.13 -m venv "$work/.venv" || fail "python3.13 -m venv failed."
 

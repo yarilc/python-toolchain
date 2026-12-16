@@ -14,7 +14,7 @@
   ],
   "env": {
     "PIP_CACHE_DIR": {
-      "value": "/tmp/pip-cache"
+      "value": "/hull-cache/pip"
     }
   },
   "registries": [

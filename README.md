@@ -2,7 +2,7 @@
 
 A zero-build dual-architecture (`x86_64` and `aarch64`) Python 3.13 toolchain kit providing CPython `3.13.18+20261210` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
 
-Both recipes pin the official `python-build-standalone` `install_only` archives by SHA-256 (`68dec75089e0cf3614071671a383e26ea5b7b76cf803da893f1b2b2fb1f832ea` for `x86_64` and `a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5` for `aarch64`) without building any image on the host. Each sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/tmp/pip-cache`, and declares `"registries": ["pypi"]`.
+Both recipes pin the official `python-build-standalone` `install_only` archives by SHA-256 (`68dec75089e0cf3614071671a383e26ea5b7b76cf803da893f1b2b2fb1f832ea` for `x86_64` and `a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5` for `aarch64`) without building any image on the host. Each sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/hull-cache/pip`, and declares `"registries": ["pypi"]`.
 
 ## Architecture status
 
@@ -44,6 +44,7 @@ Prerequisites:
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
 - a configured sandbox wrapper (`--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - HTTPS access to GitHub Releases (`github.com`) during toolchain registration only so `--hull-toolchain add` can fetch and SHA-256-verify the `python-build-standalone` archive (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
@@ -107,6 +108,7 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - HTTPS access to GitHub Releases from the machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -163,6 +165,7 @@ Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm6
 
 Prerequisites:
 - a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/python-toolchain-v1.0.0`, `~/.config/python-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - HTTPS access to GitHub Releases (`github.com`) from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
@@ -206,7 +209,9 @@ python3.13 -m venv .venv
 ```
 
 Environment variable configured by `env.sh`:
-- `PIP_CACHE_DIR=/tmp/pip-cache`
+- `PIP_CACHE_DIR=/hull-cache/pip`
+
+**Where pip writes its cache:** `/hull-cache` is the session's guest cache: private to the project and state directory, kept across sessions (on Windows and macOS, until the Podman Machine is recreated), and mounted `noexec`. Wheels and downloads cached in one session are found again by later sessions of the same project, instead of filling the session's small `/tmp`. Virtual environments still belong in the workspace. pip still builds source distributions in the session's `/tmp`. From the host, `--hull-cache list` shows the cache, and `--hull-cache prune --project`, run from the project directory, removes it while no session of the project uses it.
 
 **Dependency downloads in `mirror` or `provider` mode:**
 - Because `python3.13` has `"default": false`, registering `pypi-mirror-1.json` with its default `"default": false` does **not** automatically enable the PyPI mirror in new sessions. Activate it in one of two ways:
@@ -250,7 +255,8 @@ Run inside a sandbox session started from the clone (or any writable project dir
 
 ```bash
 # Offline session (fresh shell, without sourcing env.sh beforehand):
-# verifies unshadowed runtime python3, python3.13 3.13.18, PIP_CACHE_DIR,
+# verifies HULL_CACHE_DIR and HULL_SCRATCH_DIR, unshadowed runtime python3,
+# python3.13 3.13.18, PIP_CACHE_DIR,
 # ssl/sqlite3/venv imports, and offline workspace venv execution
 bash tests/smoke-python.sh
 

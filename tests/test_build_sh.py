@@ -13,6 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 KIT = 'python-toolchain'
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+# The variables of a Hull session that provides the guest cache and scratch.
+SESSION = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+           'HULL_CACHE_DIR': '/hull-cache', 'HULL_SCRATCH_DIR': '/hull-scratch'}
 MAINTAINERS = '\n## Maintainers: working from a clone\n'
 BUILD_SH = ROOT / 'build.sh'
 PYTHON_RECIPE = ROOT / 'recipes/python3.13.x86_64.json'
@@ -71,7 +74,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertEqual(recipe['version'], '3.13.18+20261210')
         self.assertIs(recipe['default'], False)
         self.assertEqual(recipe['path'], ['bin'])
-        self.assertEqual(recipe['env'], {'PIP_CACHE_DIR': {'value': '/tmp/pip-cache'}})
+        self.assertEqual(recipe['env'], {'PIP_CACHE_DIR': {'value': '/hull-cache/pip'}})
         self.assertEqual(recipe['registries'], ['pypi'])
         self.assertEqual(recipe['check'], ['python3.13', '--version'])
         self.assertEqual(recipe['sources'], [{
@@ -99,6 +102,16 @@ class RecipeAndMirrorTests(unittest.TestCase):
         }])
         for key in ('schema', 'name', 'version', 'path', 'env', 'registries', 'notes', 'check', 'default'):
             self.assertEqual(arm[key], x86[key], f'mismatch in {key}')
+
+    def test_recipes_keep_data_off_memory_and_home_storage(self):
+        # toolchain-kit-storage: caches go to /hull-cache, executed data to /hull-scratch.
+        for path in (PYTHON_RECIPE, PYTHON_ARM64_RECIPE):
+            recipe = json.loads(path.read_text(encoding='utf-8'))
+            self.assertNotIn('TMPDIR', recipe['env'], f'{path.name} sets TMPDIR')
+            for name, item in recipe['env'].items():
+                with self.subTest(recipe=path.name, variable=name):
+                    self.assertNotRegex(item.get('value', ''), r'(^|[\s=:])(/tmp|/var/tmp|/hull-home)(/|:|\s|$)',
+                                        f'{path.name}: {name} names /tmp, /var/tmp or /hull-home')
 
     def test_pypi_mirror_profile_is_reviewed_public_schema_1(self):
         profile = json.loads(MIRROR_PROFILE.read_text(encoding='utf-8'))
@@ -563,7 +576,7 @@ class SmokeScriptTests(unittest.TestCase):
         (py_bin / 'python3').symlink_to(fake_py)
 
         (tc_root / 'python3.13/env.sh').write_text(
-            "export PIP_CACHE_DIR='/tmp/pip-cache'\n"
+            "export PIP_CACHE_DIR='/hull-cache/pip'\n"
             f"export PATH='{py_bin}':\"$PATH\"\n",
             encoding='utf-8',
         )
@@ -572,7 +585,7 @@ class SmokeScriptTests(unittest.TestCase):
     def test_smoke_python_reports_missing_toolchain_with_no_leftovers(self):
         workspace = self.work / 'ws-missing'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
+        env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-python.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
@@ -585,6 +598,7 @@ class SmokeScriptTests(unittest.TestCase):
         workspace = self.work / 'ws-shadow'
         workspace.mkdir()
         env = {
+            **SESSION,
             'PATH': f"{tc_root / 'python3.13/bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}",
             'HULL_TOOLCHAINS_MOUNT': str(tc_root),
         }
@@ -598,19 +612,35 @@ class SmokeScriptTests(unittest.TestCase):
         tc_root = self.make_fake_toolchain()
         workspace = self.work / 'ws-ok'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
+        env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-python.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('Python offline smoke test passed (python3.13 3.13.18+20261210).', result.stdout)
         self.assertEqual(list(workspace.iterdir()), [])
 
+    def test_smoke_tests_require_hull_cache_and_scratch(self):
+        tc_root = self.make_fake_toolchain()
+        workspace = self.work / 'ws-guard'
+        workspace.mkdir()
+        for script in ('tests/smoke-python.sh', 'tests/smoke-pypi-mirror.sh'):
+            for missing in ('HULL_CACHE_DIR', 'HULL_SCRATCH_DIR'):
+                with self.subTest(script=script, missing=missing):
+                    env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
+                    del env[missing]
+                    result = subprocess.run(['bash', str(ROOT / script)], cwd=str(workspace),
+                                            env=env, capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch', result.stderr)
+                    self.assertIn('README prerequisites', result.stderr)
+                    self.assertEqual(list(workspace.iterdir()), [])
+
     def test_smoke_pypi_mirror_checks_env_and_cleans_up(self):
         tc_root = self.make_fake_toolchain()
         workspace = self.work / 'ws-mirror'
         workspace.mkdir()
         base = {
-            'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+            **SESSION,
             'HULL_TOOLCHAINS_MOUNT': str(tc_root),
         }
 
@@ -682,7 +712,7 @@ class ReadmeTests(unittest.TestCase):
             '--hull-mirror remove pypi',
             '/toolchains/python3.13/env.sh',
             'python3.13 -m venv .venv',
-            'PIP_CACHE_DIR=/tmp/pip-cache',
+            'PIP_CACHE_DIR=/hull-cache/pip',
             'PIP_INDEX_URL',
             'PIP_EXTRA_INDEX_URL',
             '.hull-mirrors.json',
@@ -694,6 +724,7 @@ class ReadmeTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, text)
+        self.assertNotIn('hull-ref-', text)
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 
