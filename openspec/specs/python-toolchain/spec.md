@@ -7,7 +7,7 @@ Provides a standalone, reproducible Python 3.13 toolchain recipe and a companion
 ## Requirements
 
 ### Requirement: Publish a pinned Python 3.13 recipe
-The project SHALL publish schema 2 recipes `recipes/python3.13.<arch>.json` for both `x86_64` and `aarch64`. Each recipe SHALL pin the `astral-sh/python-build-standalone` `3.13.18+20261210` HTTPS archive by SHA-256 with `strip_components: 1`, set `path: ["bin"]`, `PIP_CACHE_DIR=/tmp/pip-cache`, `registries: ["pypi"]`, `check: ["python3.13", "--version"]`, and `default: false`, with notes under 300 characters referencing `--hull-mirror add <file>`.
+The project SHALL publish schema 2 recipes `recipes/python3.13.<arch>.json` for both `x86_64` and `aarch64`. Each recipe SHALL pin the `astral-sh/python-build-standalone` `3.13.18+20261210` HTTPS archive by SHA-256 with `strip_components: 1`, set `path: ["bin"]`, `PIP_CACHE_DIR=/hull-cache/pip`, `registries: ["pypi"]`, `check: ["python3.13", "--version"]`, and `default: false`, with notes under 300 characters referencing `--hull-mirror add <file>`.
 
 #### Scenario: Recipe pins CPython 3.13.18+20261210 by SHA-256
 - **WHEN** an operator or test inspects `recipes/python3.13.x86_64.json`
@@ -75,7 +75,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** no registration command is printed
 
 ### Requirement: Document operator workflows across host platforms
-`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and Apple Silicon macOS Podman Machine. It SHALL document prerequisites, `build.sh` and `build.ps1`, separate optional PyPI mirror registration (never advising `add` from `~`), opt-in `/toolchains/python3.13/env.sh` usage keeping runtime `python3` unshadowed, workspace virtual environments, explicit mirror selection (`--mirror-default` or `.hull-mirrors.json`), and both smoke tests.
+`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and Apple Silicon macOS Podman Machine. It SHALL document prerequisites, including the Hull release it needs (sessions that set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, without naming a `hull-ref-N` tag) and where pip keeps its cache, `build.sh` and `build.ps1`, separate optional PyPI mirror registration (never advising `add` from `~`), opt-in `/toolchains/python3.13/env.sh` usage keeping runtime `python3` unshadowed, workspace virtual environments, explicit mirror selection (`--mirror-default` or `.hull-mirrors.json`), and both smoke tests.
 
 #### Scenario: Operator follows README on Linux, WSL2, or Windows
 - **WHEN** an operator follows `README.md` for their host platform
@@ -86,15 +86,19 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** it documents `recipes/python3.13.aarch64.json` as reviewed and pinned, explains that `./build.sh` normalizes `arm64` to `aarch64` natively from the Mac terminal, and shows running the printed `hull-core --hull-toolchain add` and optional `--hull-mirror add`/`verify` commands directly from the Mac terminal against a shared checkout under `$HOME`
 
 ### Requirement: Verify Python offline and PyPI mirror in a session
-The project SHALL provide LF-encoded `tests/smoke-python.sh` and `tests/smoke-pypi-mirror.sh`. `tests/smoke-python.sh` SHALL verify unshadowed runtime `python3`, `/toolchains/python3.13/env.sh`, pinned version, `PIP_CACHE_DIR`, `ssl`/`sqlite3`/`venv` imports, and offline workspace venv execution, cleaning up on exit. `tests/smoke-pypi-mirror.sh` SHALL verify `PIP_INDEX_URL`, empty `PIP_EXTRA_INDEX_URL`, and `pip install` through the local mirror in a temporary venv.
+The project SHALL provide LF-encoded `tests/smoke-python.sh` and `tests/smoke-pypi-mirror.sh`. Both SHALL first require `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`. `tests/smoke-python.sh` SHALL verify unshadowed runtime `python3`, `/toolchains/python3.13/env.sh`, pinned version, `PIP_CACHE_DIR`, `ssl`/`sqlite3`/`venv` imports, and offline workspace venv execution, cleaning up on exit. `tests/smoke-pypi-mirror.sh` SHALL verify `PIP_INDEX_URL`, empty `PIP_EXTRA_INDEX_URL`, and `pip install` through the local mirror in a temporary venv.
 
 #### Scenario: Offline Python smoke test passes
 - **WHEN** a developer runs `bash tests/smoke-python.sh` inside an offline sandbox session with `python3.13` registered
-- **THEN** it verifies `python3` is not under `/toolchains/python3.13` before sourcing `env.sh`, sources `/toolchains/python3.13/env.sh`, verifies `3.13.18`, `PIP_CACHE_DIR=/tmp/pip-cache`, imports `ssl`, `sqlite3`, and `venv`, creates and runs a temporary workspace virtual environment offline, exits `0`, and removes its temporary directory
+- **THEN** it verifies `python3` is not under `/toolchains/python3.13` before sourcing `env.sh`, sources `/toolchains/python3.13/env.sh`, verifies `3.13.18`, `PIP_CACHE_DIR=/hull-cache/pip`, imports `ssl`, `sqlite3`, and `venv`, creates and runs a temporary workspace virtual environment offline, exits `0`, and removes its temporary directory
 
 #### Scenario: Offline smoke test reports missing toolchain
 - **WHEN** `bash tests/smoke-python.sh` runs in a session where `/toolchains/python3.13/env.sh` is absent
 - **THEN** it exits nonzero naming `python3.13` with a diagnostic pointing to `README.md` and leaves no temporary directory behind
+
+#### Scenario: Smoke test in a session of an older Hull
+- **WHEN** `bash tests/smoke-python.sh` or `bash tests/smoke-pypi-mirror.sh` runs in a session without `HULL_CACHE_DIR=/hull-cache` or `HULL_SCRATCH_DIR=/hull-scratch`
+- **THEN** it exits nonzero before using the toolchain, with a message naming both variables and the README prerequisites, and leaves no file behind
 
 #### Scenario: Mirror smoke test installs a PyPI package
 - **WHEN** a developer runs `bash tests/smoke-pypi-mirror.sh [package-spec]` in a `mirror` or `provider` session with an active PyPI mirror profile
