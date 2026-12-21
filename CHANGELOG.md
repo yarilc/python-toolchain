@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
 ### Changed
 
 - Updated the pinned `python-build-standalone` CPython 3.13 build from `3.13.18+20261210` to `3.13.18+20261215` (fixes `sys.exec_prefix` on Linux for CPython 3.11–3.13 when `python` is a symlink or `libpython` is embedded; CPython remains `3.13.18`).
@@ -14,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README installs, upgrades and rolls back the kit from its verified GitHub Release, extracted under `~/kits/` or `C:\Kits\`, instead of a clone of `main`. Cloning, smoke tests and host unit tests moved to the section "Maintainers: working from a clone".
 - When the kit has no `tests/` directory to register from, `build.sh` and `build.ps1` now tell the operator to move the kit into a subdirectory such as `~/kits/` or `C:\Kits\`, instead of cloning it again.
 - The release packaging (hull-core `kit-ref-4`) refuses a README whose release archive names or download paths name another version than `VERSION`, or that names no archive of `VERSION`.
+
+### Pinned components
+
+- CPython `3.13.18` from `python-build-standalone` `20261215` (SHA-256 pinned for `x86_64` and `aarch64`)
+- PyPI mirror profile (`pypi-mirror-1`)
 
 ## [1.0.0] - 2026-12-11
 
