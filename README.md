@@ -1,15 +1,15 @@
 # python-toolchain
 
-A zero-build dual-architecture (`x86_64` and `aarch64`) Python 3.13 toolchain kit providing CPython `3.13.18+20261210` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) Python 3.13 toolchain kit providing CPython `3.13.18+20261215` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
 
-Both recipes pin the official `python-build-standalone` `install_only` archives by SHA-256 (`68dec75089e0cf3614071671a383e26ea5b7b76cf803da893f1b2b2fb1f832ea` for `x86_64` and `a0f158111561cb8d9d4b6dcfc28713cc2027d81606b3ff0691b0888f801fbef5` for `aarch64`) without building any image on the host. Each sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/hull-cache/pip`, and declares `"registries": ["pypi"]`.
+Both recipes pin the official `python-build-standalone` `install_only` archives by SHA-256 (`f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740` for `x86_64` and `afa942232391bfac4d2be350fc27cb5d9cff324ec3f1e6c512d7d3d9d59d8737` for `aarch64`) without building any image on the host. Each sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/hull-cache/pip`, and declares `"registries": ["pypi"]`.
 
 ## Architecture status
 
 | Target Linux architecture | Recipe | Status |
 | --- | --- | --- |
-| `x86_64` (`amd64`) | `recipes/python3.13.x86_64.json` | Reviewed and pinned (`3.13.18+20261210`) |
-| `aarch64` (`arm64`) | `recipes/python3.13.aarch64.json` | Reviewed and pinned (`3.13.18+20261210`) |
+| `x86_64` (`amd64`) | `recipes/python3.13.x86_64.json` | Reviewed and pinned (`3.13.18+20261215`) |
+| `aarch64` (`arm64`) | `recipes/python3.13.aarch64.json` | Reviewed and pinned (`3.13.18+20261215`) |
 
 `build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. Unsupported architectures (such as `riscv64`) exit nonzero before writing anything and list `aarch64, x86_64` as available.
 
@@ -17,9 +17,9 @@ Both recipes pin the official `python-build-standalone` `install_only` archives 
 
 Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one host toolchain library (`~/.local/share/hull-toolchains`) and one host mirror library (`~/.local/share/hull-mirrors`).
 
-`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `python3.13-3.13.18+20261210.json` and `pypi-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
+`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `python3.13-3.13.18+20261215.json` and `pypi-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
 
-1. Register `python3.13-3.13.18+20261210.json` with `--hull-toolchain add`.
+1. Register `python3.13-3.13.18+20261215.json` with `--hull-toolchain add`.
 2. *(Optional)* Register `pypi-mirror-1.json` with `--hull-mirror add` if you want `mirror` or `provider` sessions to download packages from PyPI (`https://pypi.org/` and `https://files.pythonhosted.org/packages/`).
 
 **Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--hull-toolchain add` and `--hull-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
@@ -44,7 +44,7 @@ Prerequisites:
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
 - a configured sandbox wrapper (`--hull-setup`);
-- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
+- **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - HTTPS access to GitHub Releases (`github.com`) during toolchain registration only so `--hull-toolchain add` can fetch and SHA-256-verify the `python-build-standalone` archive (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
@@ -81,7 +81,7 @@ Useful options for `build.sh`:
 With the kit in `~/kits/python-toolchain-v1.0.0`, `build.sh` prints separate toolchain and optional mirror commands:
 
 ```bash
-cd /home/me/kits/python-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/python-toolchain/python3.13-3.13.18+20261210.json
+cd /home/me/kits/python-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/python-toolchain/python3.13-3.13.18+20261215.json
 
 # Optional (only if you want PyPI downloads in mirror or provider mode):
 cd /home/me/kits/python-toolchain-v1.0.0 && hull-core --hull-mirror add /home/me/.config/python-toolchain/pypi-mirror-1.json
@@ -108,7 +108,7 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
-- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
+- **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - HTTPS access to GitHub Releases from the machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -141,11 +141,11 @@ Set-Location -LiteralPath C:\Kits\python-toolchain-v1.0.0
 .\build.ps1
 ```
 
-`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `python3.13-3.13.18+20261210.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\python-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `python3.13-3.13.18+20261215.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\python-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\python-toolchain-v1.0.0'
-hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\python-toolchain\python3.13-3.13.18+20261210.json'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\python-toolchain\python3.13-3.13.18+20261215.json'
 
 # Optional (only if you want PyPI downloads in mirror or provider mode):
 Set-Location -LiteralPath 'C:\Kits\python-toolchain-v1.0.0'
@@ -165,7 +165,7 @@ Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm6
 
 Prerequisites:
 - a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
-- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
+- **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/python-toolchain-v1.0.0`, `~/.config/python-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - HTTPS access to GitHub Releases (`github.com`) from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
