@@ -1,6 +1,6 @@
 # python-toolchain
 
-A zero-build dual-architecture (`x86_64` and `aarch64`) Python 3.13 toolchain kit providing CPython `3.13.18+20261215` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) Python 3.13 toolchain kit providing CPython `3.13.18+20261215` (`astral-sh/python-build-standalone`) and the companion PyPI dependency mirror profile for the sandbox toolchain and mirror libraries of the seven Hull products.
 
 Both recipes pin the official `python-build-standalone` `install_only` archives by SHA-256 (`f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740` for `x86_64` and `afa942232391bfac4d2be350fc27cb5d9cff324ec3f1e6c512d7d3d9d59d8737` for `aarch64`) without building any image on the host. Each sets `"default": false` so the runtime image's own `/usr/bin/python3` remains unshadowed on default `PATH`, configures `PIP_CACHE_DIR=/hull-cache/pip`, and declares `"registries": ["pypi"]`.
 
@@ -36,7 +36,7 @@ Each archive extracts into its own versioned directory, such as `python-toolchai
 
 ### Linux and WSL2
 
-Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with `podman.exe` and its WSL-backed `hull` Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
 
 Prerequisites:
 - rootless Podman running as your own non-root user:
@@ -104,10 +104,10 @@ hull-core --hull-mirror remove pypi
 
 ### Windows (Podman Machine)
 
-Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
+Use this workflow from Windows PowerShell when the sandbox runs in the WSL-backed `hull` Podman Machine of `podman.exe`. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
 
 Prerequisites:
-- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
+- `podman.exe` on `PATH` with WSL, and the `hull` Podman Machine that a wrapper's `--hull-install` or `--hull-setup` creates (it may be stopped: the wrappers start and stop it);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
@@ -141,7 +141,7 @@ Set-Location -LiteralPath C:\Kits\python-toolchain-v1.1.0
 .\build.ps1
 ```
 
-`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `python3.13-3.13.18+20261215.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\python-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `python3.13-3.13.18+20261215.json` and `pypi-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\python-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-Arch`, `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\python-toolchain-v1.1.0'
@@ -164,7 +164,7 @@ If you recreate the Podman Machine, the extracted toolchains inside it are remov
 Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm64`), `./build.sh` normalizes `arm64` to `aarch64` and installs `recipes/python3.13.aarch64.json` alongside `mirrors/pypi.json` without needing Podman on macOS.
 
 Prerequisites:
-- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
+- the `hull` Podman Machine (`libkrun`) that a wrapper's `--hull-setup` creates (it may be stopped: the wrappers start and stop it);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps the pip cache (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/python-toolchain-v1.1.0`, `~/.config/python-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
@@ -275,15 +275,17 @@ On native Linux or standalone WSL2:
 python3 -m unittest discover -s tests -v
 ```
 
-If `/tmp` is world-writable and `$HOME/.cache` is unavailable or group-writable, set `PYTHON_TOOLCHAIN_TEST_TMPDIR` to a private `0700` directory before running `unittest`.
+If `/tmp` is world-writable and `$HOME/.cache` is unavailable or group-writable, set `PYTHON_TOOLCHAIN_TEST_TMPDIR` to a private `0700` directory before running `unittest`. Set `HULL_REFERENCE_DIR` to a `hull` checkout to run the monorepo recipe cross-validation checks (by default the tests look for the sibling `../hull`).
 
 On Windows PowerShell 5.1 or PowerShell 7:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
 # Or with PowerShell 7:
-pwsh -NoProfile -File tests/build_ps1_tests.ps1
+pwsh -NoProfile -File tests\build_ps1_tests.ps1
 ```
+
+On Linux or macOS with PowerShell 7, run `pwsh -NoProfile -File tests/build_ps1_tests.ps1`.
 
 ### Releasing
 
