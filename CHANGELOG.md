@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The shared release files (`.github/scripts/`, `.github/workflows/` and
+  `tests/test_reference_copy.py`) moved from `kit-ref-6` to `kit-ref-9`
+  (through `kit-ref-7` and `kit-ref-8`), following the monorepo's rename from
+  `hull-core` to `hull`.
+- The recipe check tests assemble `hull-core` from a `hull` checkout
+  (`HULL_REFERENCE_DIR`, or else the sibling `hull`).
+
 ### Fixed
 
 - The registration hint of `build.sh` and `build.ps1` names every Hull
@@ -18,6 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registering the recipe and the mirror profile again.
 - The Windows host CA commands in `README.md` name the dedicated `hull`
   Podman Machine.
+- `README.md` names the seven Hull products, `podman.exe` with WSL instead of
+  Podman Desktop, the `hull` Podman Machine (which wrappers start and stop),
+  the `-Arch` parameter of `build.ps1`, `HULL_REFERENCE_DIR`, and
+  `tests\build_ps1_tests.ps1` on both Windows test commands (plus `pwsh` on
+  Linux or macOS).
+- The `check_trusted_dir` docstring in `build.sh` names `hull` instead of
+  `hull-core`.
 
 ## [1.1.0] - 2026-12-21
 
